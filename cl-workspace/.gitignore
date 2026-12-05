@@ -1,0 +1,42 @@
+# ===== Datasets (download with setup/prepare_data.py, never commit) =====
+data/
+CIFAR10/
+CIFAR100/
+TINYIMG/
+cifar-10-batches-py/
+cifar-100-python/
+tiny-imagenet*/
+*.tar.gz
+*.tgz
+*.zip
+
+# ===== Training outputs: checkpoints, buffers, logs =====
+runs/
+# CCLIS / Co2L output folders (save_weight_200_, save_random_200, ...)
+save_*/
+*_tensorboard/
+tensorboard/
+checkpoints/
+results/
+wandb/
+*.pth
+*.pt
+*.ckpt
+*.npy
+*.npz
+*.pkl
+*.pyd
+
+# ===== Python / notebooks / OS =====
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# keep a small label file that is part of Mammoth source code
+!code/mammoth/datasets/imagenet_r_utils/label_to_class_name.pkl

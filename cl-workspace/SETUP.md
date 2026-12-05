@@ -1,0 +1,131 @@
+# CO5175 – Group 14 · Setup môi trường (Task 1)
+
+Kế hoạch: **3 dataset** (Seq-CIFAR-10, Seq-CIFAR-100, Seq-Tiny-ImageNet) × **4 method** (ER, DER/DER++, Co2L, CCLIS) × **buffer 200 và 500**.
+Workspace này đã có sẵn code của cả 4 method (đã vá để chạy được), script tải dữ liệu, script smoke test và notebook cho Colab/Kaggle.
+
+## 1. Cấu trúc thư mục
+
+```
+cl-workspace/
+├── SETUP.md                       ← file này
+├── code/
+│   ├── CCLIS/     (github.com/lijy373/CCLIS)     → CCLIS
+│   ├── Co2L/      (github.com/chaht01/Co2L)      → Co2L
+│   └── mammoth/   (github.com/aimagelab/mammoth) → ER, DER, DER++
+├── setup/
+│   ├── requirements.txt           ← thư viện cần cài thêm (torch dùng bản có sẵn của Colab/Kaggle)
+│   ├── apply_patches.py           ← các bản vá để code chạy được (xem mục 4); chạy lại không sao
+│   ├── prepare_data.py            ← tải 3 dataset vào một thư mục dùng chung
+│   └── smoke_test.sh              ← chạy 1 epoch × 2 task cho mọi method × dataset
+└── notebooks/
+    └── 00_setup_and_smoke_test.ipynb   ← mở trên Colab/Kaggle và chạy từ trên xuống
+```
+
+Code trong `code/` **đã được vá sẵn**. Repo gốc ở `D:\MasterHCMUT\CCLIS` vẫn giữ nguyên, chưa sửa gì.
+
+## 2. Chạy ở đâu
+
+Máy cá nhân không có GPU nên chỉ dùng để đọc và sửa code. Việc train làm trên **Colab hoặc Kaggle (GPU T4/P100)**:
+
+| | Colab | Kaggle |
+|---|---|---|
+| Đưa code lên | Upload thư mục `cl-workspace` lên Drive: `MyDrive/CO5175-G14/cl-workspace` | Nén `cl-workspace` thành zip → *Add data → Upload* thành Kaggle Dataset |
+| Dataset | `/content/data` (tải lại mỗi phiên) | `/kaggle/working/data` |
+| Kết quả / checkpoint | `cl-workspace/runs` trên Drive, không mất khi hết phiên | `/kaggle/working/runs`, nhớ *Save Version* để giữ |
+
+Mở `notebooks/00_setup_and_smoke_test.ipynb` rồi chạy lần lượt từng cell. Notebook sẽ kiểm tra GPU, cài thư viện, áp patch, tải dữ liệu và chạy smoke test.
+
+## 3. Dataset: tải một lần, dùng chung cho cả 4 method
+
+| Dataset | Thư mục | CCLIS/Co2L `--dataset` | Mammoth `--dataset` | Cách chia task |
+|---|---|---|---|---|
+| CIFAR-10 | `DATA/CIFAR10` | `cifar10` | `seq-cifar10` | 5 task × 2 lớp |
+| CIFAR-100 | `DATA/CIFAR100` | `cifar100` | `seq-cifar100 --dataset_config 5tasks` | 5 task × 20 lớp |
+| Tiny-ImageNet | `DATA/TINYIMG` | `tiny-imagenet` | `seq-tinyimg` | 10 task × 20 lớp |
+
+- Với CCLIS/Co2L, truyền `--data_folder DATA/<thư mục>`. Với Mammoth, truyền `--base_path DATA/`. Như vậy Mammoth đọc đúng các file đã tải.
+- Tiny-ImageNet ở đây là **bản đã xử lý sẵn dạng .npy** (20 shard, ảnh 64×64). Đây là định dạng mà cả CCLIS, Co2L và Mammoth đều đọc. Nó được tải bằng chính hàm của Mammoth (Hugging Face `aimagelab-ta/tinyimg`, nếu lỗi thì chuyển sang OneDrive). **Không dùng file zip gốc của Stanford**, vì code không đọc được định dạng đó.
+- ⚠️ Mammoth mặc định chia CIFAR-100 thành **10 task × 10 lớp**, còn paper dùng 5 × 20. Vì vậy phải luôn thêm `--dataset_config 5tasks`.
+
+## 4. Những gì đã vá (`setup/apply_patches.py`)
+
+Chỉ sửa những chỗ làm code không chạy được. Phần thuật toán của các method giữ nguyên.
+
+| # | Repo | Vấn đề | Cách sửa |
+|---|---|---|---|
+| 1 | CCLIS, Co2L | `tensorboard_logger` crash khi dùng protobuf ≥ 4 | Ép dùng protobuf bản pure-python |
+| 2 | CCLIS, Co2L | `--syncBN` cần NVIDIA apex (Colab không có) | Bỏ qua kèm cảnh báo. syncBN chỉ có tác dụng khi chạy nhiều GPU |
+| 3 | CCLIS, Co2L | torch ≥ 2.6 không load được checkpoint có lưu `opt` | Thêm `torch.load(..., weights_only=False)` |
+| 4 | CCLIS, Co2L | `main_linear_buffer.py` gán cứng `data_folder='~/data/'` | Thêm tham số `--data_folder` |
+| 5 | CCLIS | DataLoader của torch mới báo lỗi với `IS_Subset` | Thêm hàm `__getitems__` |
+| 6 | Co2L | Không hỗ trợ CIFAR-100 | Thêm nhánh CIFAR-100, chép từ code CCLIS |
+| 7 | Mammoth | Lúc khởi động import mọi dataset, có dataset cần open_clip và tải ~600 MB weight CLIP | Bỏ qua dataset nào import lỗi |
+| 8 | CCLIS (tuỳ chọn) | Loss tính task hiện tại bằng `target_labels[-1] // 2`, chỉ đúng khi mỗi task có 2 lớp | Cờ mới `--fix_task_mask` dùng `cls_per_task`. **Mặc định giữ đúng như code gốc** |
+
+Patch số 8 nên được bàn trong nhóm. Với CIFAR-100 và Tiny-ImageNet, code gốc coi mọi lớp là "lớp cũ" khi áp trọng số IS. Có thể chạy cả hai phiên bản và đưa vào phần ablation/discussion.
+
+## 5. Kết quả smoke test
+
+`smoke_test.sh` đã chạy **21/21 PASS** gồm: CCLIS train + linear, Co2L train + linear, ER, DER, DER++, trên cả 3 dataset. Lần chạy này dùng **CPU với dữ liệu giả lập** (sandbox không có mạng và GPU). Lần đầu chạy notebook trên Colab là lúc kiểm tra thật với GPU và dữ liệu thật. Hãy ghi lại thời gian 1 epoch (cell cuối notebook) để ước lượng số phiên GPU cần cho full run.
+
+## 6. Lệnh full run
+
+Luôn `cd` vào một thư mục trong `RUNS` trước khi chạy CCLIS hoặc Co2L, vì hai repo này ghi output vào thư mục hiện tại.
+
+### CCLIS (theo README / paper)
+```bash
+mkdir -p $RUNS/cclis && cd $RUNS/cclis
+python $CODE/CCLIS/CCLIS/main.py --dataset cifar10 --data_folder $DATA/CIFAR10 \
+  --batch_size 512 --model resnet18 --mem_size 200 --epochs 100 --start_epoch 500 \
+  --learning_rate 1.0 --temp 0.5 --current_temp 0.2 --past_temp 0.1 \
+  --distill_type PRD --distill_power 0.6 --cosine --seed 0
+# linear eval (target_task = task cuối: 4 cho CIFAR, 9 cho Tiny)
+python $CODE/CCLIS/CCLIS/main_linear_buffer.py --dataset cifar10 --data_folder $DATA/CIFAR10 \
+  --learning_rate 0.05 --target_task 4 \
+  --ckpt  save_weight_200_/cifar10_models/<tên_run>/ \
+  --logpt save_weight_200_/logs/<tên_run>/
+```
+- Thư mục output là `save_weight_200_/` (có dấu `_` ở cuối). Trong README lại ghi `save_weight_200/`, đó là chỗ sai của README.
+- CIFAR-100: đổi thành `--dataset cifar100 --data_folder $DATA/CIFAR100`.
+- Tiny-ImageNet: đổi thành `--dataset tiny-imagenet --data_folder $DATA/TINYIMG --epochs 50`, và dùng `--target_task 9` khi linear eval.
+- Hyperparameter riêng (lr, nhiệt độ) cho CIFAR-100 và Tiny-ImageNet **không có trong README**. Cần đối chiếu với Appendix của paper. Nếu paper không ghi thì dùng giống CIFAR-10 và ghi rõ trong báo cáo.
+- Bị ngắt phiên giữa chừng: chạy lại đúng lệnh cũ, thêm `--resume_target_task <task đã xong>`.
+
+### Co2L (theo README)
+```bash
+mkdir -p $RUNS/co2l && cd $RUNS/co2l
+python $CODE/Co2L/main.py --dataset cifar10 --data_folder $DATA/CIFAR10 \
+  --batch_size 512 --model resnet18 --mem_size 200 --epochs 100 --start_epoch 500 \
+  --learning_rate 0.5 --temp 0.5 --current_temp 0.2 --past_temp 0.01 --cosine --seed 0
+python $CODE/Co2L/main_linear_buffer.py --dataset cifar10 --data_folder $DATA/CIFAR10 \
+  --learning_rate 1 --target_task 4 \
+  --ckpt save_random_200/cifar10_models/<tên_run>/ --logpt save_random_200/logs/<tên_run>/
+```
+
+### ER, DER, DER++ (Mammoth)
+```bash
+cd $CODE/mammoth
+python main.py --model derpp --dataset seq-cifar10 --buffer_size 200 \
+  --lr 0.03 --alpha 0.1 --beta 0.5 --batch_size 32 --minibatch_size 32 --n_epochs 50 \
+  --base_path $DATA/ --results_path $RUNS/mammoth/ --savecheck task \
+  --enable_other_metrics 1 --seed 0
+```
+Hyperparameter tốt nhất, lấy từ `utils/best_args.py` của Mammoth (bản gốc dùng cho bài DER):
+
+| Dataset | Buffer | ER | DER | DER++ | Epoch |
+|---|---|---|---|---|---|
+| seq-cifar10 | 200 | lr 0.1 | lr 0.03, α 0.3 | lr 0.03, α 0.1, β 0.5 | 50 |
+| seq-cifar10 | 500 | lr 0.1 | lr 0.03, α 0.3 | lr 0.03, α 0.2, β 0.5 | 50 |
+| seq-tinyimg | 200 | lr 0.1 | lr 0.03, α 0.1 | lr 0.03, α 0.1, β 1.0 | 100 |
+| seq-tinyimg | 500 | lr 0.03 | lr 0.03, α 0.1 | lr 0.03, α 0.2, β 0.5 | 100 |
+| seq-cifar100 | 500 | lr 0.1 | lr 0.03, α 0.3 | lr 0.03, α 0.1, β 0.5 | 50 |
+
+- seq-cifar100 chỉ có giá trị cho buffer 500. Với buffer 200, tạm dùng chung giá trị đó và ghi chú lại.
+- Mammoth mặc định chạy seq-tinyimg 50 epoch, còn bài DER dùng 100, nên cần truyền `--n_epochs 100`.
+- Batch size 32 cho mọi cấu hình.
+
+## 7. Lưu ý khi so sánh kết quả
+
+- **Khác protocol đánh giá:** CCLIS và Co2L đánh giá bằng *linear eval* trên encoder đã đóng băng. ER và DER đánh giá *trực tiếp* bằng classifier train end-to-end. Cần ghi rõ điểm này trong báo cáo.
+- **Average Forgetting:** Mammoth tự in ra khi có `--enable_other_metrics 1`. CCLIS và Co2L không tính sẵn. Phải chạy linear eval cho **mọi** `target_task = 0…T−1`, sau đó tính forgetting từ các file `acc_buffer_{t}.txt`.
+- **Link trong proposal:** dòng của ER đang trỏ tới repo Co2L. Code ER thực ra nằm trong Mammoth, cùng chỗ với DER/DER++.

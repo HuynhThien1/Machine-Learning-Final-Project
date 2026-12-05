@@ -1,0 +1,15 @@
+# torch + torchvision: use the versions pre-installed on Colab / Kaggle (tested with torch 2.x)
+# --- CCLIS + Co2L
+tensorboard_logger      # setup/apply_patches.py makes it work with new protobuf
+tensorboard
+scipy
+googledrivedownloader==0.4
+# --- Mammoth (ER, DER, DER++) + Tiny-ImageNet downloader
+kornia>=0.7.0
+timm==0.9.8
+tqdm
+onedrivedownloader
+huggingface_hub
+ftfy
+regex
+pyyaml
