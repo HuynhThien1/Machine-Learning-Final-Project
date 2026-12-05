@@ -25,15 +25,22 @@ Code trong `code/` **đã được vá sẵn**. Repo gốc ở `D:\MasterHCMUT\C
 
 ## 2. Chạy ở đâu
 
-Máy cá nhân không có GPU nên chỉ dùng để đọc và sửa code. Việc train làm trên **Colab hoặc Kaggle (GPU T4/P100)**:
+Máy cá nhân không có GPU nên chỉ dùng để đọc và sửa code. Việc train làm trên **Colab hoặc Kaggle (GPU T4/P100)**, code lấy thẳng từ GitHub của nhóm:
 
 | | Colab | Kaggle |
 |---|---|---|
-| Đưa code lên | Upload thư mục `cl-workspace` lên Drive: `MyDrive/CO5175-G14/cl-workspace` | Nén `cl-workspace` thành zip → *Add data → Upload* thành Kaggle Dataset |
+| Code | Notebook tự `git clone` repo vào `/content/cl-workspace` | Như Colab, vào `/kaggle/working/cl-workspace`. Cần bật *Settings → Internet* |
 | Dataset | `/content/data` (tải lại mỗi phiên) | `/kaggle/working/data` |
-| Kết quả / checkpoint | `cl-workspace/runs` trên Drive, không mất khi hết phiên | `/kaggle/working/runs`, nhớ *Save Version* để giữ |
+| Kết quả / checkpoint | `MyDrive/CO5175-G14/runs` trên Drive, không mất khi hết phiên | `/kaggle/working/runs`, nhớ *Save Version* để giữ |
 
-Mở `notebooks/00_setup_and_smoke_test.ipynb` rồi chạy lần lượt từng cell. Notebook sẽ kiểm tra GPU, cài thư viện, áp patch, tải dữ liệu và chạy smoke test.
+Các bước:
+1. Push repo lên GitHub (xem README).
+2. Mở notebook trên Colab qua link (thay tên tài khoản và repo):
+   `https://colab.research.google.com/github/<tai-khoan>/<ten-repo>/blob/main/notebooks/00_setup_and_smoke_test.ipynb`
+3. Chọn *Runtime → Change runtime type → T4 GPU*.
+4. Sửa `REPO_URL` ở cell số 1, rồi *Runtime → Run all*.
+
+Sửa code thì sửa trên máy cá nhân rồi push. Lần chạy sau, notebook sẽ tự `git pull` bản mới. Những gì sửa trực tiếp trong `/content` sẽ mất khi hết phiên.
 
 ## 3. Dataset: tải một lần, dùng chung cho cả 4 method
 
