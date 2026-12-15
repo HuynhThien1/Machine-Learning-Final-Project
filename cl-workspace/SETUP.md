@@ -143,7 +143,7 @@ Hyperparameter tốt nhất, lấy từ `utils/best_args.py` của Mammoth (bả
 
 Mỗi thành viên mở notebook này trên tài khoản Colab/Kaggle **của mình**, chọn **một job** ở cell 1 (`METHOD`, `DATASET`, `MEM`, `SEED`) rồi *Run all*.
 
-- **Kết quả chung một chỗ:** chủ thư mục chia sẻ thư mục Drive `CO5175-G14` (chứa `runs/`) cho cả nhóm với quyền *Editor*. Mỗi người vào thư mục được chia sẻ → *Organize → Add shortcut → My Drive*. Thư mục cache dữ liệu `CO5175-G14-data` chia sẻ cùng cách.
+- **Kết quả chung một chỗ:** chủ thư mục để cả hai thư mục trong `My Drive/2nd semester/ML/notebooks/`: `CO5175-G14` (kết quả, chứa `runs/`) và `CO5175-G14-data` (cache dữ liệu), rồi chia sẻ cả hai cho nhóm với quyền *Editor*. Mỗi thành viên thêm shortcut của cả hai vào **gốc My Drive**, giữ nguyên tên. Notebook tự tìm ở cả hai chỗ (`RUNS_ROOTS`, `CACHE_CANDIDATES`).
 - **Bị ngắt thì chạy lại y hệt:** `setup/run_full.sh` dò file trên Drive và chạy tiếp sau task cuối đã xong. Với CCLIS/Co2L, script dùng `--resume_target_task` và bỏ qua những lần linear eval đã có `acc_buffer_t.txt`. Với Mammoth, script dùng checkpoint mỗi task (kèm buffer), `--loadcheck` và `--start_from`. Nếu đổi cấu hình trong cùng một thư mục run, script sẽ từ chối.
 - **Mặc định theo paper:** CCLIS/Co2L dùng 500 epoch cho task đầu, 100 epoch cho mỗi task sau (Tiny-ImageNet là 50), linear eval 100 epoch, chạy linear eval sau mọi task để tính Forgetting. ER/DER/DER++ dùng hyperparameter ở mục 6. Muốn chạy nhanh hơn thì đặt `START_EPOCH`, `EPOCHS`, `LIN_EPOCHS`, `MM_EPOCHS` ở cell 1 và ghi rõ trong báo cáo.
 - **Co2L trên Tiny-ImageNet** bị hết bộ nhớ GPU T4 với batch 512 (do dùng 2 view mỗi ảnh). Dùng `BSZ = 256` và ghi chú lại, hoặc chạy trên GPU lớn hơn.
