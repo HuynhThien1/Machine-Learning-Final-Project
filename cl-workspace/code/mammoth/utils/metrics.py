@@ -38,6 +38,8 @@ def forward_transfer(results, random_results):
     n_tasks = len(results)
     li = []
     for i in range(1, n_tasks):
+        if i >= len(random_results) or i >= len(results[i - 1]):  # [g14-patch] resumed run
+            continue
         li.append(results[i - 1][i] - random_results[i][0])
 
     return np.mean(li)

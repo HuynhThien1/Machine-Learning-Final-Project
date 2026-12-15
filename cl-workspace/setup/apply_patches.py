@@ -20,6 +20,7 @@ What it changes (only what is needed to run; the methods themselves are untouche
   All three
     8. Tiny-ImageNet loader needs ~14 GB RAM (Colab has ~12.7 GB) -> load shard by shard as uint8
        (same pixel values as before, ~1.2 GB).
+    9. Mammoth: forward-transfer metric crashes at the end of a resumed run -> skip missing entries.
   CCLIS only (opt-in, default keeps the authors' behaviour)
     6. losses_negative_IS.py computes the current task as target_labels[-1] // 2, which is only right
        for 2 classes/task (CIFAR-10). New flag --fix_task_mask uses cls_per_task instead.
@@ -251,6 +252,17 @@ def patch_mammoth(root):
          "            print(f'[skip dataset {file}: {type(_e).__name__}]')\n"),
     ])
     patch_file(os.path.join(d, "datasets", "seq_tinyimagenet.py"), TINY_EDITS)
+    # Resuming from a checkpoint (--loadcheck/--start_from) skips the "random model" evaluations of the
+    # earlier tasks, then forward_transfer() indexes them and crashes at the very end of the run.
+    # We do not report forward transfer: skip the missing entries instead of crashing.
+    patch_file(os.path.join(d, "utils", "metrics.py"), [
+        ("    for i in range(1, n_tasks):\n"
+         "        li.append(results[i - 1][i] - random_results[i][0])\n",
+         "    for i in range(1, n_tasks):\n"
+         "        if i >= len(random_results) or i >= len(results[i - 1]):  # " + MARK + " resumed run\n"
+         "            continue\n"
+         "        li.append(results[i - 1][i] - random_results[i][0])\n"),
+    ])
 
 
 if __name__ == "__main__":

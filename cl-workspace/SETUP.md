@@ -68,9 +68,10 @@ Chỉ sửa những chỗ làm code không chạy được. Phần thuật toán
 | 6 | Co2L | Không hỗ trợ CIFAR-100 | Thêm nhánh CIFAR-100, chép từ code CCLIS |
 | 7 | Mammoth | Lúc khởi động import mọi dataset, có dataset cần open_clip và tải ~600 MB weight CLIP | Bỏ qua dataset nào import lỗi |
 | 8 | CCLIS, Co2L, Mammoth | Nạp Tiny-ImageNet tốn ~14 GB RAM (3 bản float32), vượt RAM Colab (~12,7 GB) nên bị kill | Đọc từng shard và lưu dạng `uint8`, giá trị pixel giống hệt bản gốc, chỉ ~1,2 GB |
-| 9 | CCLIS (tuỳ chọn) | Loss tính task hiện tại bằng `target_labels[-1] // 2`, chỉ đúng khi mỗi task có 2 lớp | Cờ mới `--fix_task_mask` dùng `cls_per_task`. **Mặc định giữ đúng như code gốc** |
+| 9 | Mammoth | Chạy tiếp từ checkpoint thì bị crash ở cuối khi tính forward transfer | Bỏ qua phần dữ liệu thiếu (nhóm không dùng forward transfer) |
+| 10 | CCLIS (tuỳ chọn) | Loss tính task hiện tại bằng `target_labels[-1] // 2`, chỉ đúng khi mỗi task có 2 lớp | Cờ mới `--fix_task_mask` dùng `cls_per_task`. **Mặc định giữ đúng như code gốc** |
 
-Patch số 9 nên được bàn trong nhóm. Với CIFAR-100 và Tiny-ImageNet, code gốc coi mọi lớp là "lớp cũ" khi áp trọng số IS. Có thể chạy cả hai phiên bản và đưa vào phần ablation/discussion.
+Patch số 10 nên được bàn trong nhóm. Với CIFAR-100 và Tiny-ImageNet, code gốc coi mọi lớp là "lớp cũ" khi áp trọng số IS. Có thể chạy cả hai phiên bản và đưa vào phần ablation/discussion.
 
 ## 5. Kết quả smoke test
 
@@ -137,3 +138,13 @@ Hyperparameter tốt nhất, lấy từ `utils/best_args.py` của Mammoth (bả
 - **Khác protocol đánh giá:** CCLIS và Co2L đánh giá bằng *linear eval* trên encoder đã đóng băng. ER và DER đánh giá *trực tiếp* bằng classifier train end-to-end. Cần ghi rõ điểm này trong báo cáo.
 - **Average Forgetting:** Mammoth tự in ra khi có `--enable_other_metrics 1`. CCLIS và Co2L không tính sẵn. Phải chạy linear eval cho **mọi** `target_task = 0…T−1`, sau đó tính forgetting từ các file `acc_buffer_{t}.txt`.
 - **Link trong proposal:** dòng của ER đang trỏ tới repo Co2L. Code ER thực ra nằm trong Mammoth, cùng chỗ với DER/DER++.
+
+## 8. Full run chia việc song song (`notebooks/01_full_run.ipynb`)
+
+Mỗi thành viên mở notebook này trên tài khoản Colab/Kaggle **của mình**, chọn **một job** ở cell 1 (`METHOD`, `DATASET`, `MEM`, `SEED`) rồi *Run all*.
+
+- **Kết quả chung một chỗ:** chủ thư mục chia sẻ thư mục Drive `CO5175-G14` (chứa `runs/`) cho cả nhóm với quyền *Editor*. Mỗi người vào thư mục được chia sẻ → *Organize → Add shortcut → My Drive*. Thư mục cache dữ liệu `CO5175-G14-data` chia sẻ cùng cách.
+- **Bị ngắt thì chạy lại y hệt:** `setup/run_full.sh` dò file trên Drive và chạy tiếp sau task cuối đã xong. Với CCLIS/Co2L, script dùng `--resume_target_task` và bỏ qua những lần linear eval đã có `acc_buffer_t.txt`. Với Mammoth, script dùng checkpoint mỗi task (kèm buffer), `--loadcheck` và `--start_from`. Nếu đổi cấu hình trong cùng một thư mục run, script sẽ từ chối.
+- **Mặc định theo paper:** CCLIS/Co2L dùng 500 epoch cho task đầu, 100 epoch cho mỗi task sau (Tiny-ImageNet là 50), linear eval 100 epoch, chạy linear eval sau mọi task để tính Forgetting. ER/DER/DER++ dùng hyperparameter ở mục 6. Muốn chạy nhanh hơn thì đặt `START_EPOCH`, `EPOCHS`, `LIN_EPOCHS`, `MM_EPOCHS` ở cell 1 và ghi rõ trong báo cáo.
+- **Co2L trên Tiny-ImageNet** bị hết bộ nhớ GPU T4 với batch 512 (do dùng 2 view mỗi ảnh). Dùng `BSZ = 256` và ghi chú lại, hoặc chạy trên GPU lớn hơn.
+- **Bảng so sánh:** cell 5 chạy `setup/collect_results.py --runs RUNS`, xuất `RUNS/results_table.md` và `.csv`, gồm Class-IL, Task-IL, Forgetting (Class-IL), trạng thái từng run và số của paper (hiện mới có số CCLIS; số baseline lấy từ Table 1 của paper thì tự điền vào biến `PAPER` trong script).
