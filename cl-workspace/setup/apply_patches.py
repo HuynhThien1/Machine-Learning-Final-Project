@@ -17,6 +17,9 @@ What it changes (only what is needed to run; the methods themselves are untouche
   Mammoth
     7. start-up imports every dataset file (some need open_clip + CLIP weights download)
                                                        -> skip dataset files that fail to import.
+  All three
+    8. Tiny-ImageNet loader needs ~14 GB RAM (Colab has ~12.7 GB) -> load shard by shard as uint8
+       (same pixel values as before, ~1.2 GB).
   CCLIS only (opt-in, default keeps the authors' behaviour)
     6. losses_negative_IS.py computes the current task as target_labels[-1] // 2, which is only right
        for 2 classes/task (CIFAR-10). New flag --fix_task_mask uses cls_per_task instead.
@@ -32,14 +35,18 @@ MARK = "[g14-patch]"
 def patch_file(path, edits):
     with open(path, "r", encoding="utf-8", newline="") as f:
         raw = f.read()
-    crlf = "\r\n" in raw
+    crlf = raw.count("\r\n") * 2 > raw.count("\n")  # keep the file's majority line ending
     txt = raw.replace("\r\n", "\n")
     changed = False
-    for old, new in edits:
+    for old, new, *mode in edits:
         if new in txt:
             continue  # already applied
         if old not in txt:
             sys.exit(f"[ERROR] pattern not found in {path}:\n---\n{old}\n---")
+        if mode == ['all']:
+            txt = txt.replace(old, new)
+            changed = True
+            continue
         if txt.count(old) != 1:
             sys.exit(f"[ERROR] pattern not unique in {path}:\n---\n{old}\n---")
         txt = txt.replace(old, new)
@@ -77,6 +84,24 @@ DF_SET_OLD = "    opt.data_folder = '~/data/'\n"
 DF_SET_NEW = "    # opt.data_folder now comes from --data_folder  " + MARK + "\n"
 
 
+# Tiny-ImageNet: the 3 repos load 20 float32 shards (4.6 GB) and then copy them twice
+# (np.array + np.concatenate) -> ~14 GB peak, more than Colab's ~12.7 GB RAM (process killed).
+# Fix: read one shard at a time (mmap) and keep it as uint8 = exactly what __getitem__ computed
+# per image (np.uint8(255 * img)), so every pixel fed to the model is unchanged. RAM: ~1.2 GB.
+TINY_HELPER_OLD = "import numpy as np\n"
+TINY_HELPER_NEW = ("import numpy as np\n"
+                   "def _g14_load_uint8(path):  # " + MARK + " Tiny-ImageNet: load one shard as uint8\n"
+                   "    return np.uint8(255 * np.load(path, mmap_mode='r'))\n")
+TINY_EDITS = [
+    (TINY_HELPER_OLD, TINY_HELPER_NEW),
+    ("            self.data.append(np.load(", "            self.data.append(_g14_load_uint8("),
+    ("        self.data = np.concatenate(np.array(self.data))\n",
+     "        self.data = np.concatenate(self.data)  # " + MARK + " no extra copy\n"),
+    ("Image.fromarray(np.uint8(255 * img))",
+     "Image.fromarray(img if img.dtype == np.uint8 else np.uint8(255 * img))", "all"),
+]
+
+
 def patch_cclis(root):
     d = os.path.join(root, "CCLIS", "CCLIS")
     patch_file(os.path.join(d, "main.py"), [
@@ -98,6 +123,7 @@ def patch_cclis(root):
          "    def __getitems__(self, indices):  # " + MARK + " needed by recent torch DataLoader\n"
          "        return [self.__getitem__(i) for i in indices]\n"),
     ])
+    patch_file(os.path.join(d, "datasets.py"), TINY_EDITS)
     patch_file(os.path.join(d, "losses_negative_IS.py"), [
         ("        self.embedding_shape = embedding_shape\n",
          "        self.embedding_shape = embedding_shape\n"
@@ -179,6 +205,7 @@ def patch_co2l(root):
          "        train_dataset = datasets.ImageFolder(root=opt.data_folder,\n"),
     ])
     patch_file(os.path.join(d, "util.py"), [(LOAD_UTIL_OLD, LOAD_UTIL_NEW)])
+    patch_file(os.path.join(d, "datasets.py"), TINY_EDITS)
     # main_ce_buffer.py of CCLIS == Co2L's + a CIFAR-100 branch -> reuse it
     src = os.path.join(root, "CCLIS", "CCLIS", "main_ce_buffer.py")
     dst = os.path.join(d, "main_ce_buffer.py")
@@ -223,6 +250,7 @@ def patch_mammoth(root):
          "        except Exception as _e:\n"
          "            print(f'[skip dataset {file}: {type(_e).__name__}]')\n"),
     ])
+    patch_file(os.path.join(d, "datasets", "seq_tinyimagenet.py"), TINY_EDITS)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,5 @@
+# archives / proposal drafts kept next to the workspace, not part of the repo
+*.tgz
+*.tar
+*.zip
+*.docx

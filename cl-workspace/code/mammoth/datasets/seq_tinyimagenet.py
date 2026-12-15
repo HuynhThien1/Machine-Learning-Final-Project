@@ -8,6 +8,8 @@ import os
 from typing import Optional, Tuple
 
 import numpy as np
+def _g14_load_uint8(path):  # [g14-patch] Tiny-ImageNet: load one shard as uint8
+    return np.uint8(255 * np.load(path, mmap_mode='r'))
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -83,10 +85,10 @@ class TinyImagenet(Dataset):
 
         self.data = []
         for num in range(20):
-            self.data.append(np.load(smart_joint(
+            self.data.append(_g14_load_uint8(smart_joint(
                 root, 'processed/x_%s_%02d.npy' %
                       ('train' if self.train else 'val', num + 1))))
-        self.data = np.concatenate(np.array(self.data))
+        self.data = np.concatenate(self.data)  # [g14-patch] no extra copy
 
         self.targets = []
         for num in range(20):
@@ -103,7 +105,7 @@ class TinyImagenet(Dataset):
 
         # doing this so that it is consistent with all other datasets
         # to return a PIL Image
-        img = Image.fromarray(np.uint8(255 * img))
+        img = Image.fromarray(img if img.dtype == np.uint8 else np.uint8(255 * img))
         original_img = img.copy()
 
         if self.transform is not None:
@@ -131,7 +133,7 @@ class MyTinyImagenet(TinyImagenet):
 
         # doing this so that it is consistent with all other datasets
         # to return a PIL Image
-        img = Image.fromarray(np.uint8(255 * img))
+        img = Image.fromarray(img if img.dtype == np.uint8 else np.uint8(255 * img))
         original_img = img.copy()
 
         not_aug_img = self.not_aug_transform(original_img)

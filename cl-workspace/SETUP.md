@@ -29,8 +29,8 @@ Máy cá nhân không có GPU nên chỉ dùng để đọc và sửa code. Vi�
 
 | | Colab | Kaggle |
 |---|---|---|
-| Code | Notebook tự `git clone` repo vào `/content/cl-workspace` | Như Colab, vào `/kaggle/working/cl-workspace`. Cần bật *Settings → Internet* |
-| Dataset | `/content/data` (tải lại mỗi phiên) | `/kaggle/working/data` |
+| Code | Notebook tự `git clone` repo (nhánh `master`) vào `/content/repo`; workspace là `/content/repo/cl-workspace` | Như Colab, vào `/kaggle/working/repo`. Cần bật *Settings → Internet* |
+| Dataset | `/content/data`. Lần đầu tải rồi lưu `data_cache.tar` (~5,7 GB) lên Drive; các lần sau notebook tự giải nén từ Drive | `/kaggle/working/data` (dán link `data_cache.tar` vào `DATA_LINK`) |
 | Kết quả / checkpoint | `MyDrive/CO5175-G14/runs` trên Drive, không mất khi hết phiên | `/kaggle/working/runs`, nhớ *Save Version* để giữ |
 
 Các bước:
@@ -67,9 +67,10 @@ Chỉ sửa những chỗ làm code không chạy được. Phần thuật toán
 | 5 | CCLIS | DataLoader của torch mới báo lỗi với `IS_Subset` | Thêm hàm `__getitems__` |
 | 6 | Co2L | Không hỗ trợ CIFAR-100 | Thêm nhánh CIFAR-100, chép từ code CCLIS |
 | 7 | Mammoth | Lúc khởi động import mọi dataset, có dataset cần open_clip và tải ~600 MB weight CLIP | Bỏ qua dataset nào import lỗi |
-| 8 | CCLIS (tuỳ chọn) | Loss tính task hiện tại bằng `target_labels[-1] // 2`, chỉ đúng khi mỗi task có 2 lớp | Cờ mới `--fix_task_mask` dùng `cls_per_task`. **Mặc định giữ đúng như code gốc** |
+| 8 | CCLIS, Co2L, Mammoth | Nạp Tiny-ImageNet tốn ~14 GB RAM (3 bản float32), vượt RAM Colab (~12,7 GB) nên bị kill | Đọc từng shard và lưu dạng `uint8`, giá trị pixel giống hệt bản gốc, chỉ ~1,2 GB |
+| 9 | CCLIS (tuỳ chọn) | Loss tính task hiện tại bằng `target_labels[-1] // 2`, chỉ đúng khi mỗi task có 2 lớp | Cờ mới `--fix_task_mask` dùng `cls_per_task`. **Mặc định giữ đúng như code gốc** |
 
-Patch số 8 nên được bàn trong nhóm. Với CIFAR-100 và Tiny-ImageNet, code gốc coi mọi lớp là "lớp cũ" khi áp trọng số IS. Có thể chạy cả hai phiên bản và đưa vào phần ablation/discussion.
+Patch số 9 nên được bàn trong nhóm. Với CIFAR-100 và Tiny-ImageNet, code gốc coi mọi lớp là "lớp cũ" khi áp trọng số IS. Có thể chạy cả hai phiên bản và đưa vào phần ablation/discussion.
 
 ## 5. Kết quả smoke test
 
